@@ -91,6 +91,8 @@ export interface Match {
   minute: number;
   /** In extra time, minutes past 90 are played minutes ("106'"), not second-half added time ("90+16'") */
   extraTime?: boolean;
+  /** In the first half, minutes past 45 are added time ("45+2'"); set by sources that know the half */
+  firstHalf?: boolean;
   score: { home: number; away: number };
   home: Team;
   away: Team;

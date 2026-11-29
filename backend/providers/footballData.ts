@@ -23,7 +23,8 @@ export class FootballDataProvider {
       const list = await this.get<{ matches: FootballDataMatch[] }>('/matches?status=IN_PLAY,PAUSED');
       match = list.matches[0];
     }
-    if (!match) return null;
+    // A pinned match may not have kicked off yet (or was called off): showing it would fake a live match at 1'.
+    if (!match || ['SCHEDULED', 'TIMED', 'POSTPONED', 'CANCELLED'].includes(match.status)) return null;
     try {
       // The list endpoint omits goals/bookings; the detail endpoint has them when the plan allows.
       const detail = await this.get<FootballDataMatch>(`/matches/${match.id}`);

@@ -46,6 +46,11 @@ describe('FootballDataProvider (audit #4)', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`https://api.football-data.org/v4${DETAIL}`]);
   });
 
+  it("shows nothing for a pinned match that has not kicked off, instead of a fake live match at 1'", async () => {
+    serve({ [DETAIL]: () => json({ ...fixture, status: 'TIMED' }) });
+    await expect(new FootballDataProvider('key', String(fixture.id)).fetchCurrent()).resolves.toBeNull();
+  });
+
   it('asks the API at most once per 10 s, however often it is called (free tier: 10 requests a minute)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const fetchMock = serve({ [LIST]: () => json({ matches: [listed] }), [DETAIL]: () => json(fixture) });

@@ -288,7 +288,7 @@ h3 { font: 600 11.5px var(--ui); letter-spacing: 0.16em; text-transform: upperca
 .rank { font: 28px/1 var(--display); color: var(--muted); width: 56px; }
 .impact tr:first-child .rank { color: #fff; text-shadow: 0 0 14px var(--cyan); }
 .impact tr:nth-child(2) .rank, .impact tr:nth-child(3) .rank { color: var(--cyan); }
-.impact-bar { width: 120px; height: 6px; background: rgba(255, 255, 255, 0.08); transform: skewX(-30deg); overflow: hidden; }
+.impact-bar { display: inline-block; vertical-align: middle; margin-right: 10px; width: 120px; height: 6px; background: rgba(255, 255, 255, 0.08); transform: skewX(-30deg); overflow: hidden; }
 .impact-bar i { display: block; height: 100%; }
 
 /* ---- compact overlay ---- */

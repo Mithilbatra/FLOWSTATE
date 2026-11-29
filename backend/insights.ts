@@ -13,12 +13,12 @@ export function buildInsights(m: BaseMatch & { momentum: MomentumPoint[] }): { i
   const team = (s: Side) => m[s];
   const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
   const add = (priority: number, insight: Insight) => c.push({ priority, insight });
-  // Free live data has only the score: its possession and xG are guesses made from that score, not observations.
+  // Free live data has only the score: its possession, xG and momentum are guesses made from that score, not observations.
   const fromScore = m.mode === 'live' && m.estimated;
 
-  // Possession
+  // Possession (a few minutes in: after one minute a 56% share or 100% pass accuracy is noise, not control)
   const diff = m.home.stats.possession - m.away.stats.possession;
-  if (Math.abs(diff) >= 10 && !fromScore) {
+  if (Math.abs(diff) >= 10 && m.minute >= 10 && !fromScore && !m.missing?.includes('possession')) {
     const s: Side = diff > 0 ? 'home' : 'away';
     // Only quote pass accuracy when the source measures it (screen and free live data don't).
     const accuracy = m.missing?.includes('passAccuracy') ? '' : `, ${team(s).stats.passAccuracy}% pass accuracy`;
@@ -47,7 +47,7 @@ export function buildInsights(m: BaseMatch & { momentum: MomentumPoint[] }): { i
   }
 
   // Momentum
-  if (m.momentum.length >= 8) {
+  if (!fromScore && m.momentum.length >= 8) {
     const nets = m.momentum.map((p) => p.net);
     const recent = avg(nets.slice(-5));
     const before = avg(nets.slice(-15, -5));
@@ -108,6 +108,6 @@ export function buildInsights(m: BaseMatch & { momentum: MomentumPoint[] }): { i
   }
 
   const top = c.sort((a, b) => b.priority - a.priority).slice(0, 4).map((x) => x.insight);
-  const head = `${minuteLabel(m.minute, m.status, m.extraTime)} · ${m.home.name} ${m.score.home}–${m.score.away} ${m.away.name}.`;
+  const head = `${minuteLabel(m.minute, m.status, m.extraTime, m.firstHalf)} · ${m.home.name} ${m.score.home}–${m.score.away} ${m.away.name}.`;
   return { insights: top, summary: [head, ...top.slice(0, 2).map((i) => i.text)].join(' ') };
 }

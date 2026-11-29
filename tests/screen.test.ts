@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeRead, parseClock, sameTeam, ScreenTracker } from '../backend/screen';
 import type { ScreenRead } from '../backend/vision';
+import { minuteLabel } from '../src/utils/format';
 import { noStats, screenRead as frame } from './helpers';
 
 describe('parseClock', () => {
@@ -133,17 +134,20 @@ describe('ScreenTracker', () => {
     expect(m.screen?.frames).toBe(3);
   });
 
-  it('shows fouls as missing until a stats graphic gives them, and counts offsides (audit #15)', () => {
+  it('shows fouls and shots on target as missing until a stats graphic gives them, and counts offsides (audit #15)', () => {
     const t = new ScreenTracker();
-    t.apply(frame({ event: 'offside', event_team: 'home' }), 0);
+    t.apply(frame({ event: 'offside', event_team: 'home', attacking_team: 'home', danger: 'chance' }), 0);
     let m = t.toMatch();
     expect(m.missing).toContain('fouls');
+    expect(m.missing).toContain('shotsOnTarget'); // a sampled chance is a shot, but whether it was on target is unknown
     expect(m.missing).not.toContain('offsides');
     expect(m.home.stats.offsides).toBe(1);
-    t.apply(frame({ stats: { ...noStats, fouls_home: 7, fouls_away: 9 } }), 10_000);
+    t.apply(frame({ stats: { ...noStats, fouls_home: 7, fouls_away: 9, shots_home: 4, shots_away: 2, shots_on_target_home: 2, shots_on_target_away: 1 } }), 10_000);
     m = t.toMatch();
     expect(m.missing).not.toContain('fouls');
+    expect(m.missing).not.toContain('shotsOnTarget');
     expect(m.away.stats.fouls).toBe(9);
+    expect(m.home.stats.shotsOnTarget).toBe(2);
   });
 
   it('gives multi-word teams distinct short names', () => {
@@ -166,6 +170,20 @@ describe('ScreenTracker', () => {
     expect(t.toMatch().extraTime).toBeUndefined();
   });
 
+  it("shows first-half added time as 45+2', and does not run the clock back when the second half starts", () => {
+    const t = new ScreenTracker();
+    const label = () => {
+      const m = t.toMatch();
+      return minuteLabel(m.minute, m.status, m.extraTime, m.firstHalf);
+    };
+    t.apply(frame({ clock: '45:00 +2', period: 'first_half' }), 0);
+    expect(label()).toBe("45+2'");
+    t.apply(frame({ clock: '45:20', period: 'second_half' }), 10_000); // one second-half clock is not trusted yet
+    expect(label()).toBe("45+2'");
+    t.apply(frame({ clock: '45:40', period: 'second_half' }), 20_000);
+    expect(label()).toBe("46'");
+  });
+
   it('goes idle only after ten minutes without any frame', () => {
     const t = new ScreenTracker();
     t.apply(frame(), 0);
@@ -175,8 +193,8 @@ describe('ScreenTracker', () => {
 
   it('ignores replays for score, clock and sampling', () => {
     const t = new ScreenTracker();
-    t.apply(frame(), 0);
-    t.apply(frame({ is_replay: true, home_score: 3, clock: '88:00', possession: 'away' }), 10_000);
+    for (let i = 0; i < 6; i++) t.apply(frame(), i * 10_000);
+    t.apply(frame({ is_replay: true, home_score: 3, clock: '88:00', possession: 'away' }), 60_000);
     const m = t.toMatch();
     expect(m.score.home).toBe(0);
     expect(m.minute).toBe(10);
@@ -186,10 +204,15 @@ describe('ScreenTracker', () => {
   it('estimates possession and pressure from samples, and on-screen stats win', () => {
     const t = new ScreenTracker();
     t.apply(frame({ possession: 'home' }), 0);
+    expect(t.toMatch().missing).toContain('possession'); // one frame would read 100–0
     t.apply(frame({ possession: 'home', attacking_team: 'home', danger: 'chance' }), 10_000);
     t.apply(frame({ possession: 'away' }), 20_000);
     t.apply(frame({ possession: 'unclear' }), 30_000);
+    t.apply(frame({ possession: 'home' }), 40_000);
+    t.apply(frame({ possession: 'away' }), 50_000);
+    t.apply(frame({ possession: 'home' }), 60_000);
     let m = t.toMatch();
+    expect(m.missing).not.toContain('possession');
     expect(m.home.stats.possession).toBe(67);
     expect(m.away.stats.possession).toBe(33);
     expect(m.home.stats.dangerousAttacks).toBe(1);
@@ -197,7 +220,7 @@ describe('ScreenTracker', () => {
     expect(m.estimated).toBe(true);
     expect(m.missing).toContain('passAccuracy');
 
-    t.apply(frame({ stats: { ...noStats, possession_home: 58, possession_away: 42, shots_home: 7, shots_away: 3 } }), 40_000);
+    t.apply(frame({ stats: { ...noStats, possession_home: 58, possession_away: 42, shots_home: 7, shots_away: 3 } }), 70_000);
     m = t.toMatch();
     expect(m.home.stats.possession).toBe(58);
     expect(m.away.stats.shots).toBe(3);

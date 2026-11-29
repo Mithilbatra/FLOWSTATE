@@ -1,10 +1,10 @@
 import type { MatchStatus, MomentumPoint, Side } from '../types/match';
 
-export function minuteLabel(minute: number, status: MatchStatus, extraTime = false) {
+export function minuteLabel(minute: number, status: MatchStatus, extraTime = false, firstHalf = false) {
   if (status === 'halftime') return 'HT';
   if (status === 'finished') return 'FT';
-  // Added time follows the end of normal time, or of extra time.
-  const end = extraTime ? 120 : 90;
+  // Added time follows the end of the first half, of normal time, or of extra time.
+  const end = firstHalf ? 45 : extraTime ? 120 : 90;
   return minute > end ? `${end}+${minute - end}'` : `${minute}'`;
 }
 
