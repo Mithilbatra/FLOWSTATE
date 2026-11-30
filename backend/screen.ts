@@ -18,6 +18,8 @@ const EVENT_TEXT: Partial<Record<EventType, string>> = {
 // Stats that a broadcast frame cannot show; the UI renders them as "—".
 const MISSING: (keyof TeamStats)[] = ['passAccuracy', 'pressing', 'passingLanes', 'attackZones'];
 const XG_PER_CHANCE = 0.12;
+/** Frames with a clear owner before sampled possession is shown: one frame alone would read 100–0. */
+const MIN_POSSESSION_SAMPLES = 6;
 
 // Letters of any script, accents folded ("Atlético" = "Atletico"), so Greek or Cyrillic names don't normalise to "".
 const norm = (s: string) => s.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -59,6 +61,7 @@ export class ScreenTracker {
   private minute = 1;
   private status: BaseMatch['status'] = 'live';
   private extraTime = false;
+  private firstHalf = false;
   private possession = { home: 0, away: 0 };
   private danger = { home: 0, away: 0 };
   private chances = { home: 0, away: 0 };
@@ -113,7 +116,7 @@ export class ScreenTracker {
     // Replays, adverts and studio shots repeat old action; don't sample them.
     if (r.is_replay) return;
 
-    this.readClock(r.clock);
+    this.readClock(r.clock, r.period);
     if (r.period === 'half_time') this.status = 'halftime';
     else if (r.period === 'full_time') this.status = 'finished';
     else if (r.period !== 'unknown') this.status = 'live';
@@ -144,12 +147,14 @@ export class ScreenTracker {
     this.teams = { home: { name: home }, away: { name: away } };
   }
 
-  private readClock(clock: string | null) {
+  private readClock(clock: string | null, period: ScreenRead['period']) {
     const minute = parseClock(clock);
     if (minute === null) return;
     // Small forward steps are normal play; any other jump (a misread, or seeking the video) must be read twice in a row.
     if (!this.clockSeen || (minute >= this.minute && minute <= this.minute + 2) || minute === this.pendingMinute) {
       this.minute = minute;
+      // The half comes with the minute it was read with, so "45+2" stays first-half added time until the second-half clock is confirmed.
+      this.firstHalf = period === 'first_half';
       this.clockSeen = true;
       this.pendingMinute = null;
     } else {
@@ -214,7 +219,13 @@ export class ScreenTracker {
   toMatch(): BaseMatch {
     const teams = this.teams ?? { home: { name: 'Home' }, away: { name: 'Away' } };
     const sampled = this.possession.home + this.possession.away;
-    const homePossession = this.onScreen.home.possession ?? (sampled ? Math.round((this.possession.home / sampled) * 100) : 50);
+    const sampledEnough = sampled >= MIN_POSSESSION_SAMPLES;
+    const homePossession = this.onScreen.home.possession ?? (sampledEnough ? Math.round((this.possession.home / sampled) * 100) : 50);
+    // Fouls and shots on target exist only once a stats graphic has shown them, possession once enough frames were
+    // sampled; until then "—" beats a made-up number.
+    const unseen = (k: keyof OnScreen) => this.onScreen.home[k] === undefined && this.onScreen.away[k] === undefined;
+    const missing: (keyof TeamStats)[] = [...MISSING, ...(['fouls', 'shotsOnTarget'] as const).filter(unseen)];
+    if (unseen('possession') && !sampledEnough) missing.push('possession');
     const count = (side: Side, type: EventType) => this.events.filter((e) => e.side === side && e.type === type).length;
 
     const stats = (side: Side): TeamStats => {
@@ -257,6 +268,7 @@ export class ScreenTracker {
       status: this.status,
       minute: this.minute,
       extraTime: this.extraTime || undefined,
+      firstHalf: this.firstHalf || undefined,
       score: { ...this.score },
       home: team('home'),
       away: team('away'),
@@ -264,8 +276,7 @@ export class ScreenTracker {
       players: [],
       mode: 'screen',
       estimated: true,
-      // Fouls exist only once a stats graphic has shown them; until then "—" beats a made-up 0.
-      missing: this.onScreen.home.fouls === undefined && this.onScreen.away.fouls === undefined ? [...MISSING, 'fouls'] : MISSING,
+      missing,
       screen: { frames: this.frames, caption: this.caption },
     };
   }

@@ -128,7 +128,14 @@ export function useScreenAnalysis() {
     void tick();
   }, [stop]);
 
-  useEffect(() => () => cleanupRef.current?.(), []);
+  // Unmounted mid-scan: end the capture and tell the server, or it shows the last reading as "paused" for 10 minutes.
+  // Only while a scan runs: React's dev double mount must not stop another window's scan.
+  useEffect(
+    () => () => {
+      if (cleanupRef.current) stop();
+    },
+    [stop],
+  );
 
   return { ...state, start, stop: () => stop() };
 }

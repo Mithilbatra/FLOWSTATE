@@ -136,4 +136,15 @@ describe('useScreenAnalysis', () => {
     await act(async () => answer({ read: 'MCI 1–0 ARS', football: true }));
     expect(result.current.status).toBe('idle');
   });
+
+  it('tells the server when it is unmounted mid-scan, and stays quiet when no scan runs', async () => {
+    renderHook(() => useScreenAnalysis()).unmount();
+    expect(api.stopScreen).not.toHaveBeenCalled(); // e.g. React's dev double mount: must not stop another window's scan
+    api.sendFrame.mockResolvedValue({ read: 'MCI 1–0 ARS', football: true });
+    const { result, unmount } = renderHook(() => useScreenAnalysis());
+    await act(() => result.current.start());
+    unmount();
+    expect(track.stop).toHaveBeenCalled();
+    expect(api.stopScreen).toHaveBeenCalledWith(api.sendFrame.mock.calls[0][1]);
+  });
 });

@@ -24,20 +24,10 @@ export default function App() {
     document.documentElement.classList.toggle('overlay', OVERLAY);
   }, []);
 
-  if (!OVERLAY && !settings.onboarded) {
-    return <Onboarding onDone={({ compact }) => update({ onboarded: true, compact })} />;
-  }
-
-  if (!match) {
-    return (
-      <main className="splash" role="status">
-        {link === 'offline' ? 'Backend not reachable. Start it with npm run dev. Retrying…' : 'Entering the field…'}
-      </main>
-    );
-  }
-
-  // The floating window (Document Picture-in-Picture) is drawn by this page, from this page's match feed.
+  // The floating window (Document Picture-in-Picture) is drawn by this page, from this page's match feed. It keeps one
+  // slot in the tree, so opening Settings or going compact doesn't remount it, which would blank it and end its scan.
   const floatingOverlay =
+    match &&
     floating.win &&
     createPortal(
       <>
@@ -47,37 +37,56 @@ export default function App() {
       floating.win.document.body,
     );
 
-  if (OVERLAY) {
-    return (
-      <>
-        <CompactOverlay match={match} showAI={settings.showAI} floating />
-        <GoalBurst match={match} />
-      </>
-    );
-  }
+  const page = () => {
+    if (!OVERLAY && !settings.onboarded) {
+      return <Onboarding onDone={({ compact }) => update({ onboarded: true, compact })} />;
+    }
 
-  if (settings.compact) {
+    if (!match) {
+      return (
+        <main className="splash" role="status">
+          {link === 'offline' ? 'Backend not reachable. Start it with npm run dev. Retrying…' : 'Entering the field…'}
+        </main>
+      );
+    }
+
+    if (OVERLAY) {
+      return (
+        <>
+          <CompactOverlay match={match} showAI={settings.showAI} floating />
+          <GoalBurst match={match} />
+        </>
+      );
+    }
+
+    if (settings.compact) {
+      return (
+        <main className="compact-stage">
+          <CompactOverlay match={match} showAI={settings.showAI} onExpand={() => update({ compact: false })} />
+          <GoalBurst match={match} />
+        </main>
+      );
+    }
+
     return (
-      <main className="compact-stage">
-        <CompactOverlay match={match} showAI={settings.showAI} onExpand={() => update({ compact: false })} />
+      <div className="app">
+        <Controls settings={settings} update={update} link={link} onRefresh={refresh} onScanScreen={floating.open} />
+        <MatchHeader match={match} />
+        {match.notice && <div className="notice" role="alert">{match.notice}</div>}
+        <main>
+          {settings.view === 'overview' && <Overview match={match} showAI={settings.showAI} />}
+          {settings.view === 'tactical' && <Tactical match={match} showAI={settings.showAI} />}
+          {settings.view === 'players' && <PlayerStats match={match} />}
+        </main>
         <GoalBurst match={match} />
-        {floatingOverlay}
-      </main>
+      </div>
     );
-  }
+  };
 
   return (
-    <div className="app">
-      <Controls settings={settings} update={update} link={link} onRefresh={refresh} onScanScreen={floating.open} />
-      <MatchHeader match={match} />
-      {match.notice && <div className="notice" role="alert">{match.notice}</div>}
-      <main>
-        {settings.view === 'overview' && <Overview match={match} showAI={settings.showAI} />}
-        {settings.view === 'tactical' && <Tactical match={match} showAI={settings.showAI} />}
-        {settings.view === 'players' && <PlayerStats match={match} />}
-      </main>
-      <GoalBurst match={match} />
+    <>
+      {page()}
       {floatingOverlay}
-    </div>
+    </>
   );
 }

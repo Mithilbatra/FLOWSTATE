@@ -10,6 +10,7 @@ import { GoalBurst } from '../src/components/GoalBurst';
 import { MatchHeader } from '../src/components/MatchHeader';
 import { MomentumPanel } from '../src/components/MomentumPanel';
 import { Onboarding } from '../src/components/Onboarding';
+import { PlayerStats } from '../src/components/PlayerStats';
 import { StatsPanel } from '../src/components/StatsPanel';
 import { inFlow, minuteLabel } from '../src/utils/format';
 import { topPlayers } from '../src/utils/players';
@@ -84,6 +85,12 @@ describe('screen-mode rendering', () => {
     render(<StatsPanel match={{ ...match, mode: 'screen', missing: ['passAccuracy'] }} />);
     expect(screen.getByLabelText('Pass accuracy: not available from this source')).toHaveTextContent('——');
   });
+
+  it('shows "—" in the overlay for shots on target and possession it cannot see', () => {
+    render(<CompactOverlay match={{ ...match, mode: 'screen', missing: ['possession', 'shotsOnTarget'] }} showAI={false} />);
+    expect(screen.getByText('SOT —')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Possession /)).toBeNull();
+  });
 });
 
 describe('GoalBurst', () => {
@@ -100,6 +107,19 @@ describe('topPlayers', () => {
   it('has no top dribbler until someone completes a dribble', () => {
     const players = match.players.map((p) => ({ ...p, dribbles: 0 }));
     expect(topPlayers(players).dribbler).toBeUndefined();
+  });
+});
+
+describe('PlayerStats', () => {
+  it('labels each pick and column with what it is ranked by', () => {
+    const p = match.players[0];
+    const players = [
+      { ...p, name: 'Busy', touches: 100, passes: 10, dribbles: 0, tackles: 0, interceptions: 0, shots: 0 }, // impact 21
+      { ...p, name: 'Decisive', touches: 50, passes: 0, dribbles: 10, tackles: 0, interceptions: 0, shots: 0 }, // impact 30
+    ];
+    render(<PlayerStats match={{ ...match, players }} />);
+    expect(screen.getByText('30 impact · 50 touches')).toBeInTheDocument(); // most involved, though Busy has more touches
+    expect(screen.getByRole('columnheader', { name: 'Tkl+Int' })).toBeInTheDocument();
   });
 });
 

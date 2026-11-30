@@ -38,7 +38,7 @@ export function TeamComparison({ match }: { match: Match }) {
       </div>
       <StatRow label="Dangerous attacks" home={h.dangerousAttacks} away={a.dangerousAttacks} {...props} />
       <StatRow label="Pressing intensity" home={h.pressing} away={a.pressing} missing={missing('pressing')} {...props} />
-      <StatRow label="Possession share" home={h.possession} away={a.possession} format={pct} {...props} />
+      <StatRow label="Possession share" home={h.possession} away={a.possession} format={pct} missing={missing('possession')} {...props} />
       <StatRow label="Passing lanes (progressive %)" home={h.passingLanes} away={a.passingLanes} format={pct} missing={missing('passingLanes')} {...props} />
     </section>
   );

@@ -1,5 +1,5 @@
 import { useScreenAnalysis } from '../hooks/useScreenAnalysis';
-import type { Match } from '../types/match';
+import type { Match, TeamStats } from '../types/match';
 import { minuteLabel } from '../utils/format';
 import { ModeBadge } from './ModeBadge';
 
@@ -34,13 +34,14 @@ export function CompactOverlay({ match, showAI, floating, onExpand }: Props) {
   const { home, away } = match;
   const last = match.events.at(-1);
   const insight = match.insights[0];
+  const has = (k: keyof TeamStats) => !match.missing?.includes(k);
   return (
     <aside className={`compact glass ${floating ? 'compact-floating' : ''}`} aria-label="Compact match overlay">
       <div className="cp-top">
         <ModeBadge match={match} />
         <span className="clock">
           {match.status === 'live' && <i className="pulse" aria-hidden />}
-          {minuteLabel(match.minute, match.status, match.extraTime)}
+          {minuteLabel(match.minute, match.status, match.extraTime, match.firstHalf)}
         </span>
         <span className="cp-btns">
           {onExpand && <button className="icon-btn" onClick={onExpand} aria-label="Expand to dashboard">⤢</button>}
@@ -54,13 +55,15 @@ export function CompactOverlay({ match, showAI, floating, onExpand }: Props) {
         </strong>
         <span style={{ color: away.color }}>{away.short}</span>
       </div>
-      <div className="cp-poss" role="img" aria-label={`Possession ${home.stats.possession}% to ${away.stats.possession}%`}>
-        <i style={{ width: `${home.stats.possession}%`, background: home.color }}>{home.stats.possession}%</i>
-        <i style={{ width: `${away.stats.possession}%`, background: away.color }}>{away.stats.possession}%</i>
-      </div>
+      {has('possession') && (
+        <div className="cp-poss" role="img" aria-label={`Possession ${home.stats.possession}% to ${away.stats.possession}%`}>
+          <i style={{ width: `${home.stats.possession}%`, background: home.color }}>{home.stats.possession}%</i>
+          <i style={{ width: `${away.stats.possession}%`, background: away.color }}>{away.stats.possession}%</i>
+        </div>
+      )}
       <div className="cp-stats">
         <span>xG {home.stats.xg.toFixed(2)} – {away.stats.xg.toFixed(2)}</span>
-        <span>SOT {home.stats.shotsOnTarget} – {away.stats.shotsOnTarget}</span>
+        <span>SOT {has('shotsOnTarget') ? `${home.stats.shotsOnTarget} – ${away.stats.shotsOnTarget}` : '—'}</span>
       </div>
       {last && <div className="cp-event">{last.minute}' {last.text}</div>}
       {showAI && insight && (

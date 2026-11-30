@@ -32,6 +32,13 @@ describe('buildInsights', () => {
     expect(summary).toContain(base.home.name);
   });
 
+  it('waits for a few minutes, and enough samples, before calling possession', () => {
+    const s = withStats({ ...quiet, possession: 56 }, { ...quiet, possession: 44 });
+    expect(buildInsights(s).insights.some((x) => x.id === 'possession')).toBe(true);
+    expect(buildInsights({ ...s, minute: 1 }).insights.some((x) => x.id === 'possession')).toBe(false);
+    expect(buildInsights({ ...s, missing: ['possession'] }).insights.some((x) => x.id === 'possession')).toBe(false);
+  });
+
   it('does not quote pass accuracy or pressing when the source cannot measure them (audit #1)', () => {
     const s = withStats({ ...quiet, possession: 64, pressing: 90 }, { ...quiet, possession: 36, pressing: 40 });
     const measured = buildInsights(s).insights;
@@ -41,12 +48,14 @@ describe('buildInsights', () => {
     expect(screenLike.some((x) => x.id === 'pressing')).toBe(false);
   });
 
-  it('makes no possession or xG claims from score-derived live data (audit #2)', () => {
+  it('makes no possession, xG or momentum claims from score-derived live data (audit #2)', () => {
     const fixture = JSON.parse(readFileSync('data/fixtures/football-data-sample.json', 'utf8'));
     const live = fromFootballData({ ...fixture, score: { fullTime: { home: 3, away: 0 } }, goals: [], bookings: [], substitutions: [] });
-    const { insights, summary } = buildInsights({ ...live, momentum: [] });
+    // What a goal looks like on a score-only feed: a sudden "surge" for the scorer.
+    const afterGoal: MomentumPoint[] = Array.from({ length: 15 }, (_, i) => ({ minute: i + 1, home: 0, away: 0, net: i < 10 ? 0 : 40, territory: 50 }));
+    const { insights, summary } = buildInsights({ ...live, momentum: afterGoal });
     expect(insights.map((i) => i.id)).toEqual(['score-only']);
-    expect(summary).not.toMatch(/possession|xG|balanced/i);
+    expect(summary).not.toMatch(/possession|xG|balanced|momentum/i);
   });
 
   it('still reads possession in screen mode, where it is sampled from frames', () => {

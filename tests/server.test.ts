@@ -63,6 +63,14 @@ describe('who may talk to the server (audit #10)', () => {
     expect(await open('https://evil.example')).toBe('refused');
     expect(await open(`http://localhost:${port}`)).toBe('message');
   });
+
+  it('survives a malformed WebSocket frame instead of crashing', async () => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/stream`);
+    await new Promise((resolve) => ws.on('open', resolve));
+    ws.send('hi', { mask: false }); // clients must mask their frames, so the server sees a protocol error
+    expect(await new Promise((resolve) => ws.on('close', resolve))).toBe(1002);
+    expect((await call('GET', '/api/health')).status).toBe(200);
+  });
 });
 
 describe('POST /api/screen/frame', () => {

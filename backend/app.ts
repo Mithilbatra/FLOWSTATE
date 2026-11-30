@@ -105,6 +105,8 @@ export function createServer(hub: Hub, dist?: string) {
     else socket.destroy();
   });
   wss.on('connection', (ws) => {
+    // A malformed frame emits 'error'; unhandled, it would crash the whole server. ws closes the socket itself.
+    ws.on('error', (err) => console.warn('[ws]', err.message));
     const match = hub.current();
     if (match) ws.send(JSON.stringify(match));
   });
