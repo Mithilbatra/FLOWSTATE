@@ -67,7 +67,7 @@ export class ScreenTracker {
   private chances = { home: 0, away: 0 };
   private onScreen: Record<Side, OnScreen> = { home: {}, away: {} };
   private events: MatchEvent[] = [];
-  private lastEventAt = new Map<string, number>();
+  private counted: { key: string; player: string; at: number }[] = [];
   private lastSeen = 0;
   private lastFrame = 0;
   private lastPing = 0;
@@ -131,8 +131,13 @@ export class ScreenTracker {
     const type = EVENT_MAP[r.event];
     if (type && r.event_team !== 'unknown') {
       const key = `${type}-${r.event_team}`;
-      if (now - (this.lastEventAt.get(key) ?? -Infinity) > EVENT_DEDUPE_MS) {
-        this.lastEventAt.set(key, now);
+      // Two bookings or subs in a row are told apart by surname ("Palmer" = "Cole Palmer"); a corner or offside has no player of its own.
+      const player = type === 'corner' || type === 'offside' ? '' : norm(r.event_player?.trim().split(/\s+/).at(-1) ?? '');
+      const same = this.counted.find((e) => e.key === key && now - e.at <= EVENT_DEDUPE_MS && (!player || !e.player || e.player === player));
+      if (same) {
+        same.player ||= player; // first read without a name: it takes this one, so the next name is a new event
+      } else {
+        this.counted.push({ key, player, at: now });
         this.addEvent(type, r.event_team, r.event_player ?? undefined, `${EVENT_TEXT[type]}${r.event_player ? ` — ${r.event_player}` : ''}`);
       }
     }
@@ -213,7 +218,11 @@ export class ScreenTracker {
   }
 
   private addEvent(type: EventType, side: Side, player: string | undefined, text: string) {
-    this.events.push({ id: this.events.length ? this.events[this.events.length - 1].id + 1 : 1, minute: this.minute, type, side, player, text });
+    this.events.push({
+      id: this.events.length ? this.events[this.events.length - 1].id + 1 : 1,
+      minute: this.minute, extraTime: this.extraTime || undefined, firstHalf: this.firstHalf || undefined,
+      type, side, player, text,
+    });
   }
 
   toMatch(): BaseMatch {

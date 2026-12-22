@@ -50,7 +50,9 @@ describe('fromFootballData', () => {
   });
 
   it("marks extra time, so minute 106 reads 106' and not 90+16'", () => {
-    expect(fromFootballData({ ...fixture, minute: 106, score: { ...fixture.score, duration: 'EXTRA_TIME' } }).extraTime).toBe(true);
+    const et = fromFootballData({ ...fixture, minute: 106, score: { ...fixture.score, duration: 'EXTRA_TIME' } });
+    expect(et.extraTime).toBe(true);
+    expect(et.events.every((e) => e.extraTime)).toBe(true);
     expect(fromFootballData({ ...fixture, score: { ...fixture.score, duration: 'REGULAR' } }).extraTime).toBeUndefined();
     expect(m.extraTime).toBeUndefined();
   });

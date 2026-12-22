@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { EventType, Match } from '../types/match';
+import { minuteLabel } from '../utils/format';
 
 const ICON: Record<EventType, string> = {
   goal: '⚽', yellow: '🟨', red: '🟥', sub: '🔁', foul: '✋', shot: '🎯', corner: '🚩', offside: '🏳️',
@@ -28,7 +29,7 @@ export function EventTimeline({ match }: { match: Match }) {
         <ul className="timeline">
           {events.map((e) => (
             <li key={e.id} className={`tl-item tl-${e.type}`} style={{ borderLeftColor: match[e.side].color }}>
-              <span className="tl-min">{e.minute}'</span>
+              <span className="tl-min">{minuteLabel(e.minute, 'live', e.extraTime, e.firstHalf)}</span>
               <span className="tl-icon" aria-hidden>{ICON[e.type]}</span>
               <span className="tl-text">
                 {e.text}

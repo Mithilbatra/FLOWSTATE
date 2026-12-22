@@ -73,17 +73,13 @@ export class Hub {
   }
 
   start() {
-    const loop = async () => {
-      // An error in one update must not stop the feed for the rest of the session.
-      try {
-        await this.tick(true);
-      } catch (err) {
-        console.error('[hub] update failed', err);
-      }
+    const loop = () => {
+      // Neither an error in one update nor a live request that hangs may stop the feed, so this is not awaited.
+      this.tick(true).catch((err) => console.error('[hub] update failed', err));
       const delay = this.source === 'live' ? Math.max(1000, this.nextLiveAttempt - Date.now()) : 2000 / this.cfg.simSpeed;
       this.timer = setTimeout(loop, delay);
     };
-    void loop();
+    loop();
   }
 
   stop() {
@@ -155,11 +151,12 @@ export class Hub {
       return;
     }
     if (this.cfg.mode === 'live') {
-      if (this.liveBusy) return; // the request in flight will publish
-      if (Date.now() >= this.nextLiveAttempt) {
+      if (!this.liveBusy && Date.now() >= this.nextLiveAttempt) {
         if (await this.pollLive()) return;
       } else if (this.source === 'live') {
-        return; // between polls: keep showing the live match
+        return; // between polls, or while one is out: keep showing the live match
+      } else {
+        this.notice ??= 'Waiting for the live API — showing demo data.';
       }
     } else {
       this.notice = undefined;
@@ -168,12 +165,16 @@ export class Hub {
     this.demoTick(advance);
   }
 
-  /** True when a live match was published (fresh, or the last one held through an API error). */
+  /** True when a live match was published (fresh, or the last one held through an API error), or the answer came too late to matter. */
   private async pollLive() {
     this.liveBusy = true;
+    const cfg = this.cfg;
+    // New settings, or a match recognised on screen, while the request was out: its answer must not replace what shows now.
+    const outdated = () => cfg !== this.cfg || this.screen?.detected();
     try {
       if (!this.cfg.apiKey) throw new Error('no FOOTBALL_DATA_API_KEY set');
       const raw = await this.provider.fetchCurrent();
+      if (outdated()) return true;
       if (raw) {
         this.notice = undefined;
         this.source = 'live';
@@ -184,6 +185,7 @@ export class Hub {
       this.lastLive = null;
       this.notice = 'No live matches right now — showing demo data.';
     } catch (err) {
+      if (outdated()) return true;
       const reason = `Live API unavailable (${(err as Error).message})`;
       console.warn(`[hub] ${reason}`);
       // A blip mid-match must not swap the real match (and its flow history) for the demo match.
@@ -196,8 +198,8 @@ export class Hub {
       this.notice = `${reason} — showing demo data.`;
     } finally {
       this.liveBusy = false;
-      // Counted from when the request ends, so slow timeouts can't starve the demo fallback.
-      this.nextLiveAttempt = Date.now() + LIVE_POLL_MS;
+      // New settings (a corrected key) are tried at once, not after the wait.
+      this.nextLiveAttempt = cfg === this.cfg ? Date.now() + LIVE_POLL_MS : 0;
     }
     return false;
   }

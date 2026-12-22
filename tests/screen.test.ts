@@ -237,6 +237,29 @@ describe('ScreenTracker', () => {
     expect(t.toMatch().away.stats.yellowCards).toBe(2);
   });
 
+  it('counts two subs in a row, but one graphic once however its name is read', () => {
+    const t = new ScreenTracker();
+    const see = (event: ScreenRead['event'], event_player: string | null, at: number) => t.apply(frame({ event, event_team: 'home', event_player }), at);
+    see('substitution', null, 0); // the board goes up before a graphic names anyone
+    see('substitution', 'Palmer', 10_000);
+    see('substitution', 'Cole Palmer', 20_000);
+    see('substitution', 'C. Nkunku', 30_000);
+    see('substitution', null, 40_000);
+    expect(t.toMatch().events).toHaveLength(2);
+    see('corner', 'Saka', 50_000); // the taker, then the header: still one corner
+    see('corner', 'Gabriel', 60_000);
+    expect(t.toMatch().home.stats.corners).toBe(1);
+  });
+
+  it("keeps an event's minute as the clock showed it: 45+2' and 92' of extra time", () => {
+    const t = new ScreenTracker();
+    const card = (clock: string, period: ScreenRead['period'], event_team: 'home' | 'away', at: number) => t.apply(frame({ clock, period, event: 'yellow_card', event_team }), at);
+    card('45:00 +2', 'first_half', 'home', 0);
+    t.apply(frame({ clock: '91:10', period: 'extra_time' }), 10_000);
+    card('91:20', 'extra_time', 'away', 20_000);
+    expect(t.toMatch().events.map((e) => minuteLabel(e.minute, 'live', e.extraTime, e.firstHalf))).toEqual(["45+2'", "92'"]);
+  });
+
   it('starts over when a different match appears, but tolerates one name changing', () => {
     const t = new ScreenTracker();
     t.apply(frame({ home_score: 2 }), 0);

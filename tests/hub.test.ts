@@ -85,6 +85,60 @@ describe('Hub live mode', () => {
     expect(fetchMock.mock.calls.length).toBe(calls);
     expect(hub.current()!.minute).toBe(first.minute + 2);
   });
+
+  it('keeps the demo match moving while a live request hangs', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+      const hub = new Hub({ ...loadConfig({}), mode: 'live', apiKey: 'k' });
+      hub.start();
+      await vi.advanceTimersByTimeAsync(2_500);
+      const first = hub.current()!;
+      expect(first).toMatchObject({ mode: 'demo', notice: 'Waiting for the live API — showing demo data.' });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(hub.current()!.minute).toBeGreaterThan(first.minute);
+      hub.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a live answer that lands after a match was recognised on screen, or after a switch to demo', async () => {
+    for (const [meanwhile, mode] of [
+      [(hub: Hub) => hub.ingestFrame('AAAA'), 'screen'],
+      [(hub: Hub) => hub.setConfig({ mode: 'demo' }), 'demo'],
+    ] as const) {
+      let land!: () => void;
+      const landed = new Promise<void>((resolve) => (land = resolve));
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        await landed;
+        return url.includes('status=') ? json({ matches: [fixture] }) : json(fixture);
+      }));
+      const hub = new Hub({ ...loadConfig({}), mode: 'live', apiKey: 'k' }, async () => screenRead());
+      const poll = hub.refresh();
+      await meanwhile(hub);
+      land();
+      await poll;
+      expect(hub.current()!.mode).toBe(mode);
+    }
+  });
+
+  it('tries a corrected API key at once, even when it arrives during a poll with the old one', async () => {
+    let reject!: () => void;
+    const rejected = new Promise<void>((resolve) => (reject = resolve));
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (new Headers(init.headers).get('X-Auth-Token') === 'good') return url.includes('status=') ? json({ matches: [fixture] }) : json(fixture);
+      await rejected;
+      return json({ message: 'bad token' }, 403);
+    }));
+    const hub = new Hub({ ...loadConfig({}), mode: 'live', apiKey: 'bad' });
+    const poll = hub.refresh();
+    await hub.setConfig({ apiKey: 'good' });
+    reject();
+    await poll;
+    await tick(hub);
+    expect(hub.current()!.mode).toBe('live');
+  });
 });
 
 describe('Hub screen mode', () => {

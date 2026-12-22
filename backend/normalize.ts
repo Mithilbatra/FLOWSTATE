@@ -163,7 +163,8 @@ export function fromFootballData(m: FootballDataMatch, now = Date.now()): BaseMa
     }),
     ...(m.substitutions ?? []).map((s) => ({ minute: s.minute, type: 'sub' as const, side: sideOf(s.team.name), player: s.playerIn?.name, text: `${s.playerIn?.name ?? '?'} replaces ${s.playerOut?.name ?? '?'}` })),
   ];
-  const events = raw.sort((a, b) => a.minute - b.minute).map((e, i) => ({ ...e, id: i + 1 }));
+  const extraTime = m.score.duration === 'EXTRA_TIME' || m.score.duration === 'PENALTY_SHOOTOUT' || undefined;
+  const events = raw.sort((a, b) => a.minute - b.minute).map((e, i) => ({ ...e, id: i + 1, extraTime }));
   const cards = (side: Side, type: EventType) => events.filter((e) => e.side === side && e.type === type).length;
 
   const team = (side: Side): Team => {
@@ -183,7 +184,7 @@ export function fromFootballData(m: FootballDataMatch, now = Date.now()): BaseMa
     competition: m.competition.name,
     status: m.status === 'PAUSED' ? 'halftime' : m.status === 'FINISHED' ? 'finished' : 'live',
     minute,
-    extraTime: m.score.duration === 'EXTRA_TIME' || m.score.duration === 'PENALTY_SHOOTOUT' || undefined,
+    extraTime,
     score,
     home: team('home'),
     away: team('away'),

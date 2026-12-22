@@ -52,6 +52,7 @@ Report only what is visible in this frame. Never guess and never use outside kno
   (build_up = own half, final_third = near the box, chance = a shot or a clear chance in this frame).
 - is_replay: true for replays (replay logo, slow motion, repeated angle), adverts, studio and highlight packages.
 - event: only when the frame clearly shows it (a GOAL graphic or celebration, a card being shown, a substitution graphic, a corner being taken, an offside flag graphic).
+- event_player: the player that graphic names; for a substitution, the player coming on.
 - stats: fill only from an on-screen statistics graphic; otherwise null.
 - caption: one sharp sentence (max 20 words) on what is happening, like a top analyst. Only name players whose names are on screen.
 If no football match is visible, set football_visible to false and leave the rest null / "unclear" / "none".`;

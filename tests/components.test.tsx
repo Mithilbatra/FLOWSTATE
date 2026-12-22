@@ -219,4 +219,14 @@ describe('minute labels in extra time', () => {
     const { container } = render(<CompactOverlay match={et} showAI={false} />);
     expect(container.querySelector('.clock')).toHaveTextContent("106'");
   });
+
+  it("labels events like the clock: 90+2', 45+2' and 92' of extra time", () => {
+    const goal = { type: 'goal' as const, side: 'home' as const, player: 'Haaland', text: 'Goal! Haaland' };
+    const events = [{ ...goal, id: 1, minute: 47, firstHalf: true }, { ...goal, id: 2, minute: 92, extraTime: true }, { ...goal, id: 3, minute: 92 }];
+    const { container } = render(<><EventTimeline match={{ ...match, events }} /><CompactOverlay match={{ ...match, events }} showAI={false} /><MomentumPanel match={{ ...match, events }} /></>);
+    const labels = (selector: string) => [...container.querySelectorAll(selector)].map((el) => el.textContent!.split(' ')[0]);
+    expect(labels('.tl-min')).toEqual(["90+2'", "92'", "45+2'"]);
+    expect(labels('.chip')).toEqual(["90+2'", "92'", "45+2'"]);
+    expect(labels('.cp-event')).toEqual(["90+2'"]);
+  });
 });

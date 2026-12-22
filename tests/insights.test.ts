@@ -113,6 +113,18 @@ describe('buildInsights', () => {
     expect(insights.some((x) => x.id === 'xg-home' && x.tone === 'warning')).toBe(true);
   });
 
+  it('words an edge as an edge, and no goals as no goals', () => {
+    const { insights } = buildInsights(withStats({ ...quiet, possession: 56, xg: 1.2 }, { ...quiet, possession: 44 }));
+    expect(insights.find((x) => x.id === 'possession')).toMatchObject({ title: 'More of the ball', text: expect.stringContaining('have had more of the ball (56%') });
+    expect(insights.find((x) => x.id === 'xg-home')?.text).toContain('1.2 xG but no goals');
+  });
+
+  it('does not call a side clinical when the scan started after its goals', () => {
+    const joined = withStats(quiet, quiet, { score: { home: 2, away: 0 } });
+    expect(buildInsights(joined).insights.some((x) => x.id === 'xg-home')).toBe(true);
+    expect(buildInsights({ ...joined, mode: 'screen' }).insights.some((x) => x.id === 'xg-home')).toBe(false);
+  });
+
   it('ranks a red card first and caps the list at four', () => {
     const { insights } = buildInsights(
       withStats({ ...quiet, possession: 65, redCards: 1, xg: 2, pressing: 90 }, { ...quiet, possession: 35, dangerousAttacks: 10, attackZones: { left: 70, center: 10, right: 20 } }, { minute: 80 }),

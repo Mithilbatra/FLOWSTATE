@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Area, AreaChart, Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Match, Side } from '../types/match';
-import { inFlow } from '../utils/format';
+import { inFlow, minuteLabel } from '../utils/format';
 import { StatRow } from './StatRow';
 
 const axis = { fill: '#8ea2c9', fontSize: 11 };
@@ -41,7 +41,7 @@ export function MomentumPanel({ match }: { match: Match }) {
                 <XAxis dataKey="minute" tick={axis} axisLine={false} tickLine={false} minTickGap={28} />
                 <YAxis hide domain={[-100, 100]} />
                 <ReferenceLine y={0} stroke="rgba(25,230,255,.45)" />
-                <Tooltip cursor={{ fill: 'rgba(31,99,255,.12)' }} contentStyle={tooltipStyle} labelFormatter={(m) => `${m}'`} formatter={(v, name) => [Math.abs(Number(v)), name === 'home' ? home.short : away.short]} />
+                <Tooltip cursor={{ fill: 'rgba(31,99,255,.12)' }} contentStyle={tooltipStyle} labelFormatter={(m) => minuteLabel(Number(m), 'live', match.extraTime, match.firstHalf)} formatter={(v, name) => [Math.abs(Number(v)), name === 'home' ? home.short : away.short]} />
                 <Bar dataKey="home" stackId="n" fill={home.color} isAnimationActive={false} />
                 <Bar dataKey="away" stackId="n" fill={away.color} isAnimationActive={false} />
               </BarChart>
@@ -55,7 +55,7 @@ export function MomentumPanel({ match }: { match: Match }) {
                 <YAxis hide domain={[30, 70]} />
                 <XAxis dataKey="minute" hide />
                 <ReferenceLine y={50} stroke="rgba(255,255,255,.2)" strokeDasharray="3 3" />
-                <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => `${m}'`} formatter={(v) => [`${v}%`, `${home.short} possession`]} />
+                <Tooltip contentStyle={tooltipStyle} labelFormatter={(m) => minuteLabel(Number(m), 'live', match.extraTime, match.firstHalf)} formatter={(v) => [`${v}%`, `${home.short} possession`]} />
                 <Area type="monotone" dataKey="territory" stroke={home.color} fill={home.color} fillOpacity={0.25} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
@@ -80,7 +80,7 @@ export function MomentumPanel({ match }: { match: Match }) {
         <ul className="chips">
           {chances.map((e) => (
             <li key={e.id} className="chip" style={{ borderColor: match[e.side].color }}>
-              {e.minute}' {e.player} · {e.type === 'goal' ? 'goal' : `${(e.xg ?? 0).toFixed(2)} xG`}
+              {minuteLabel(e.minute, 'live', e.extraTime, e.firstHalf)} {e.player} · {e.type === 'goal' ? 'goal' : `${(e.xg ?? 0).toFixed(2)} xG`}
             </li>
           ))}
         </ul>
