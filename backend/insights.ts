@@ -22,9 +22,10 @@ export function buildInsights(m: BaseMatch & { momentum: MomentumPoint[] }): { i
     const s: Side = diff > 0 ? 'home' : 'away';
     // Only quote pass accuracy when the source measures it (screen and free live data don't).
     const accuracy = m.missing?.includes('passAccuracy') ? '' : `, ${team(s).stats.passAccuracy}% pass accuracy`;
+    const dominating = Math.abs(diff) >= 20; // 60–40; a 56% share is an edge, not dominance
     add(Math.abs(diff) >= 16 ? 80 : 70, {
-      id: 'possession', tone: 'positive', side: s, title: 'Midfield control',
-      text: `${team(s).name} are dominating possession in midfield (${team(s).stats.possession}%${accuracy}).`,
+      id: 'possession', tone: 'positive', side: s, title: dominating ? 'Midfield control' : 'More of the ball',
+      text: `${team(s).name} ${dominating ? 'are dominating possession in midfield' : 'have had more of the ball'} (${team(s).stats.possession}%${accuracy}).`,
     });
   }
 
@@ -70,8 +71,9 @@ export function buildInsights(m: BaseMatch & { momentum: MomentumPoint[] }): { i
   for (const s of fromScore ? [] : (['home', 'away'] as Side[])) {
     const gap = team(s).stats.xg - m.score[s];
     if (m.minute >= 20 && gap >= 0.9) {
-      add(60, { id: `xg-${s}`, tone: 'warning', side: s, title: 'Wasteful in front of goal', text: `${team(s).name} have ${team(s).stats.xg.toFixed(1)} xG but only ${m.score[s]} goal${m.score[s] === 1 ? '' : 's'} — the finishing is not matching the chances.` });
-    } else if (m.minute >= 20 && -gap >= 1) {
+      add(60, { id: `xg-${s}`, tone: 'warning', side: s, title: 'Wasteful in front of goal', text: `${team(s).name} have ${team(s).stats.xg.toFixed(1)} xG but ${m.score[s] === 0 ? 'no goals' : `only ${m.score[s]} goal${m.score[s] === 1 ? '' : 's'}`} — the finishing is not matching the chances.` });
+    } else if (m.mode !== 'screen' && m.minute >= 20 && -gap >= 1) {
+      // Not for scans: one started mid-match sees the goals on the scoreboard, but not the chances they came from.
       add(55, { id: `xg-${s}`, tone: 'neutral', side: s, title: 'Clinical finishing', text: `${team(s).name} have outscored their chances: ${m.score[s]} goals from ${team(s).stats.xg.toFixed(1)} xG.` });
     }
   }

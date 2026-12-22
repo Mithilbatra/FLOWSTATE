@@ -43,6 +43,9 @@ export interface Team {
 export interface MatchEvent {
   id: number;
   minute: number;
+  /** As on Match, at the time of the event */
+  extraTime?: boolean;
+  firstHalf?: boolean;
   type: EventType;
   side: Side;
   player?: string;

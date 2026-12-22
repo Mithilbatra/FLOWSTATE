@@ -65,7 +65,7 @@ export function CompactOverlay({ match, showAI, floating, onExpand }: Props) {
         <span>xG {home.stats.xg.toFixed(2)} – {away.stats.xg.toFixed(2)}</span>
         <span>SOT {has('shotsOnTarget') ? `${home.stats.shotsOnTarget} – ${away.stats.shotsOnTarget}` : '—'}</span>
       </div>
-      {last && <div className="cp-event">{last.minute}' {last.text}</div>}
+      {last && <div className="cp-event">{minuteLabel(last.minute, 'live', last.extraTime, last.firstHalf)} {last.text}</div>}
       {showAI && insight && (
         <div className="cp-ai">
           <strong>{insight.title}.</strong> {insight.text}

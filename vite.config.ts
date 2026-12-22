@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
+      strictPort: true, // the Electron overlay opens this port, whatever is running on it
       proxy: {
         '/api': backend,
         '/stream': { target: backend, ws: true },
